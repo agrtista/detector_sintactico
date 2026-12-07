@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Detector de calcos sintácticos</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont,
+                "Segoe UI", sans-serif;
+            background: #f4f4f4;
+            color: #111111;
+        }
+
+        .contenedor {
+            width: 100%;
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        header {
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 6px 0;
+            font-size: 25px;
+            font-weight: 650;
+        }
+
+        .descripcion {
+            margin: 0;
+            color: #555555;
+            font-size: 14px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 16px;
+            align-items: start;
+        }
+
+        .panel {
+            background: #ffffff;
+            border: 1px solid #d5d5d5;
+            border-radius: 4px;
+            padding: 16px;
+        }
+
+        .panel-titulo {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .panel-titulo h2 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        textarea {
+            display: block;
+            width: 100%;
+            min-height: 520px;
+            resize: vertical;
+
+            padding: 12px;
+
+            border: 1px solid #cfcfcf;
+            border-radius: 3px;
+
+            background: #ffffff;
+            color: #111111;
+
+            font-family:
+                "Cascadia Mono",
+                "Consolas",
+                "Courier New",
+                monospace;
+
+            font-size: 14px;
+            line-height: 1.55;
+
+            outline: none;
+        }
+
+        textarea:focus {
+            border-color: #2878c8;
+        }
+
+        .acciones {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        button {
+            border: 1px solid #1769aa;
+            border-radius: 4px;
+
+            background: #2878c8;
+            color: #ffffff;
+
+            padding: 9px 18px;
+
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #2169ad;
+        }
+
+        button:active {
+            background: #1b5a94;
+        }
+
+        button:disabled {
+            background: #9bb7cf;
+            border-color: #9bb7cf;
+            cursor: default;
+        }
+
+        .atajo {
+            color: #666666;
+            font-size: 12px;
+        }
+
+        .estado {
+            margin-left: auto;
+            color: #666666;
+            font-size: 12px;
+        }
+
+        .resumen {
+            margin-bottom: 16px;
+        }
+
+        .total {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+
+            margin-bottom: 12px;
+
+            padding-bottom: 12px;
+            border-bottom: 1px solid #dddddd;
+        }
+
+        .total-numero {
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .total-texto {
+            color: #555555;
+            font-size: 14px;
+        }
+
+        .resumen-lista {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .resumen-item {
+            border: 1px solid #d5d5d5;
+            border-radius: 3px;
+
+            background: #f8f8f8;
+
+            padding: 5px 8px;
+
+            font-size: 12px;
+        }
+
+        .resumen-item strong {
+            font-weight: 700;
+        }
+
+        .seccion {
+            margin-top: 18px;
+        }
+
+        .seccion-titulo {
+            margin: 0 0 8px 0;
+            font-size: 14px;
+            font-weight: 650;
+        }
+
+        .hallazgos {
+            max-height: 390px;
+            overflow-y: auto;
+
+            border: 1px solid #dddddd;
+            border-radius: 3px;
+
+            background: #ffffff;
+        }
+
+        .sin-hallazgos {
+            padding: 14px;
+            color: #666666;
+            font-size: 13px;
+        }
+
+        .hallazgo {
+            display: block;
+            width: 100%;
+
+            padding: 10px;
+
+            border: 0;
+            border-bottom: 1px solid #e3e3e3;
+
+            background: #ffffff;
+
+            color: #111111;
+
+            text-align: left;
+            font-family: inherit;
+
+            cursor: pointer;
+        }
+
+        .hallazgo:last-child {
+            border-bottom: 0;
+        }
+
+        .hallazgo:hover {
+            background: #f6f6f6;
+        }
+
+        .hallazgo.encabezado-seleccionado {
+            background: #ffe0e0;
+        }
+
+        .hallazgo-meta {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 7px;
+
+            margin-bottom: 5px;
+
+            font-size: 11px;
+            color: #555555;
+        }
+
+        .hallazgo-etiqueta {
+            font-weight: 700;
+            color: #222222;
+        }
+
+        .hallazgo-fragmento {
+            display: inline-block;
+
+            padding: 3px 5px;
+
+            background: #ffe0e0;
+            color: #111111;
+
+            border: 1px solid #e5bcbc;
+            border-radius: 2px;
+
+            font-family:
+                "Cascadia Mono",
+                "Consolas",
+                "Courier New",
+                monospace;
+
+            font-size: 12px;
+
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .hallazgo-nota {
+            margin-top: 6px;
+
+            color: #555555;
+
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .salida {
+            min-height: 300px;
+            max-height: 520px;
+
+            overflow: auto;
+
+            padding: 12px;
+
+            border: 1px solid #dddddd;
+            border-radius: 3px;
+
+            background: #ffffff;
+            color: #111111;
+
+            font-family:
+                "Cascadia Mono",
+                "Consolas",
+                "Courier New",
+                monospace;
+
+            font-size: 14px;
+            line-height: 1.55;
+
+            white-space: pre-wrap;
+            word-break: break-word;
+
+            tab-size: 4;
+        }
+
+        mark.calco {
+            background-color: #ffe0e0;
+            color: #111111;
+
+            padding: 1px 2px;
+
+            border: 1px solid #e5bcbc;
+            border-radius: 2px;
+        }
+
+        .error {
+            margin-top: 12px;
+
+            padding: 10px;
+
+            border: 1px solid #d89a9a;
+            border-radius: 3px;
+
+            background: #ffe0e0;
+            color: #5a1111;
+
+            font-size: 13px;
+
+            white-space: pre-wrap;
+        }
+
+        .oculto {
+            display: none;
+        }
+
+        .ayuda {
+            margin-top: 8px;
+
+            color: #777777;
+
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        @media (max-width: 900px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            textarea {
+                min-height: 350px;
+            }
+
+            .salida {
+                max-height: none;
+            }
+
+            .hallazgos {
+                max-height: none;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .contenedor {
+                padding: 12px;
+            }
+
+            .panel {
+                padding: 12px;
+            }
+
+            .panel-titulo {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .acciones {
+                flex-wrap: wrap;
+            }
+
+            .estado {
+                width: 100%;
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="contenedor">
+
+    <header>
+        <h1>Detector de calcos sintácticos</h1>
+
+        <p class="descripcion">
+            Analiza un texto en español y señala posibles estructuras
+            calcadas del inglés. No modifica ni reescribe el texto.
+        </p>
+    </header>
+
+    <main class="layout">
+
+        <!-- =========================================================
+             ENTRADA
+        ========================================================== -->
+
+        <section class="panel">
+
+            <div class="panel-titulo">
+                <h2>Texto de entrada</h2>
+            </div>
+
+<div class="acciones">
+
+                <button
+                    id="btnAnalizar"
+                    type="button"
+                >
+                    Analizar
+                </button>
+
+                <span class="atajo">
+                    Ctrl + Enter / Cmd + Enter
+                </span>
+
+                <span
+                    id="estado"
+                    class="estado"
+                ></span>
+
+            </div>
+<br>
+            <textarea
+                id="texto"
+                spellcheck="false"
+                placeholder="Pega aquí el texto en español..."
+            ></textarea>
+
+            <div
+                id="error"
+                class="error oculto"
+            ></div>
+
+            <div class="ayuda">
+                El catálogo de patrones está integrado en este archivo HTML. El análisis se realiza localmente en tu navegador.
+            </div>
+
+        </section>
+
+
+        <!-- =========================================================
+             RESULTADOS
+        ========================================================== -->
+
+        <section class="panel">
+
+            <div class="panel-titulo">
+                <h2>Resultados</h2>
+            </div>
+
+
+            <!-- RESUMEN -->
+
+            <div class="resumen">
+
+                <div class="total">
+
+                    <span
+                        id="totalNumero"
+                        class="total-numero"
+                    >
+                        0
+                    </span>
+
+                    <span class="total-texto">
+                        coincidencias
+                    </span>
+
+                </div>
+
+                <div
+                    id="resumenLista"
+                    class="resumen-lista"
+                >
+                    <span class="resumen-item">
+                        Sin resultados
+                    </span>
+                </div>
+
+            </div>
+
+
+            <!-- HALLAZGOS -->
+
+            <div class="seccion">
+
+                <h3 class="seccion-titulo">
+                    Hallazgos
+                </h3>
+
+                <div
+                    id="hallazgos"
+                    class="hallazgos"
+                >
+                    <div class="sin-hallazgos">
+                        Todavía no se ha realizado ningún análisis.
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- TEXTO MARCADO -->
+
+            <div class="seccion">
+
+                <h3 class="seccion-titulo">
+                    Texto marcado
+                </h3>
+
+                <div
+                    id="salida"
+                    class="salida"
+                >
+                    El texto analizado aparecerá aquí.
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+
+<script>
+    const PATRONES = [{"patron":"\\bpor\\s+completo\\b","etiqueta":"Por completo (revisar)","nota":"Correcto, pero frecuente calco de 'completely / entirely'. En español natural a veces basta con 'del todo', 'enteramente', 'totalmente', o incluso omitirlo. Revisa si el matiz es necesario o si el verbo ya expresa la idea.","categoria":"Locuciones adverbiales"},{"patron":"\\b[a-záéíóúüñ]+mente\\b","etiqueta":"Adverbio en -mente (revisar)","nota":"El adverbio en -mente es correcto, pero en traducciones del inglés suele calcar el abuso de '-ly' (slowly, quickly, carefully...). Revisa si puedes sustituirlo por una locución ('de manera lenta', 'con cuidado') o reformular con un verbo más preciso ('caminó lentamente' → 'avanzó despacio').","categoria":"Adverbios en -mente"},{"patron":"\\ben\\s+frente\\s+de\\b","etiqueta":"En frente de (calco)","nota":"Calco de 'in front of'. En español se escribe junto: 'enfrente de', o mejor: 'frente a', 'delante de'. Revisa cuál encaja mejor según el contexto.","categoria":"Calcos de localización"},{"patron":"\\bal\\s+lado\\s+de\\s+(mí|ti|él|ella|ello|nosotros|nosotras|vosotros|vosotras|ellos|ellas|usted|ustedes)\\b","etiqueta":"Al lado de + pronombre tónico (calco)","nota":"Calco de 'next to him/her/them'. En español natural: 'a su lado', 'junto a él', 'a mi lado'. El pronombre tónico tras preposición suele delatar traducción mecánica del inglés.","categoria":"Calcos de localización"},{"patron":"\\bal\\s+otro\\s+lado\\s+de\\s+(mí|ti|él|ella|ello|nosotros|nosotras|vosotros|vosotras|ellos|ellas|usted|ustedes)\\b","etiqueta":"Al otro lado de + pronombre (calco de 'across from')","nota":"Calco de 'across from him/her/them'. En español natural: 'enfrente suyo', 'frente a él/ella', 'al otro lado, enfrente'.","categoria":"Calcos de localización"},{"patron":"\\b(en\\s+contradicción\\s+(?:con|a)\\s+(esto|aquello|eso|él|ella|ellos|ellas|lo\\s+que))\\b","etiqueta":"En contradicción con/a (calco)","nota":"Calco de 'in contradiction to/with this'. Alternativas: 'al contrario', 'a pesar de esto', 'pese a ello', 'contra lo que'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(aún\\s+todavía|todavía\\s+aún)\\b","etiqueta":"Acumulación aún + todavía","nota":"Calco de 'still' reforzado. En español basta con uno solo: 'aún' o 'todavía'. Si aparecen juntos, casi siempre es traducción mecánica del inglés.","categoria":"Calcos sintácticos"},{"patron":"\\b(seguía|seguías|seguíamos|seguíais|seguían|siguió|siguieron|sigue|sigues|seguimos|seguís|siguen|seguirá|seguirán|seguiría|seguirían|seguir|siguiendo)\\s+(?:estando|siendo|teniendo|habiendo|pareciendo|permaneciendo)\\b","etiqueta":"Seguir + gerundio de estado","nota":"Cuando 'seguir' precede a gerundios de estado (estando, siendo, teniendo, habiendo, pareciendo, permaneciendo), suele calcar el 'still being / still having' inglés. En español natural: 'seguía estando allí' → 'seguía allí'; 'seguía teniendo problemas' → 'seguía con problemas' o 'aún tenía problemas'.","categoria":"Perífrasis progresivas"},{"patron":"\\b(existe|existen|existía|existían|existió|existieron|existe|exista|existan|existiera|existieran|existiese|existiesen|existirá|existirán|existiría|existirían|existiendo|existido)\\b","etiqueta":"Existir (posible calco de 'there is/are')","nota":"En inglés 'there is / there are' cubre casi todos los casos de existencia. En español, para presencia o disponibilidad se prefiere 'hay', 'había', 'hubo'. Reserva 'existir' para énfasis real ('existen pruebas', 'el problema existe') o contextos filosóficos. Revisa si 'existe X' puede ser 'hay X'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\bmuy\\s+[a-záéíóúüñ]+mente\\b","etiqueta":"Muy + adverbio en -mente (calco de 'very + -ly')","nota":"Calco directo de 'very slowly', 'very quickly', 'very carefully'. En español natural: 'muy lentamente' → 'con mucha lentitud' o 'lentamente' a secas; 'muy rápidamente' → 'a toda velocidad' o 'deprisa'. El 'muy' antes de un adverbio en -mente resulta pesado y casi siempre es traducible.","categoria":"Adverbios en -mente"},{"patron":"\\b(he|has|ha|hemos|habéis|han|había|habías|habíamos|habíais|habían|hube|hubiste|hubo|hubimos|hubisteis|hubieron|habré|habrás|habrá|habremos|habréis|habrán|habría|habrías|habríamos|habríais|habrían|haya|hayas|hayamos|hayáis|hayan|hubiera|hubieras|hubiéramos|hubierais|hubieran|hubiese|hubieses|hubiésemos|hubieseis|hubiesen|hubiere|hubieres|hubiéremos|hubiereis|hubieren)\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Haber + participio (revisar)","nota":"Cualquier tiempo compuesto (he/había/habría/hubiera... + participio). No es error por sí mismo, pero el abuso del pluscuamperfecto y del perfecto compuesto es un calco frecuente de 'had + participle' y 'have + participle' en traducciones del inglés. Revisa si el contexto pide un tiempo simple.","categoria":"Tiempos compuestos"},{"patron":"\\b[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\s+[a-záéíóúüñ]+\\s*,\\s*[a-záéíóúüñ]+(?:ando|iendo|yendo)\\b","etiqueta":"Participio + adjetivo + coma + gerundio","nota":"Captura estructuras como 'sentada erguida, alzando...'. El inglés recurre al gerundio para describir poses o estados. En español, revisa si una oración de relativo ('que alzaba') o una construcción preposicional ('con el manguito alzado') aporta más naturalidad.","categoria":"Gerundios descriptivos"},{"patron":"\\b(estoy|estás|está|estamos|estáis|están|estaba|estabas|estábamos|estabais|estaban|estuve|estuviste|estuvo|estuvimos|estuvisteis|estuvieron|estaré|estarás|estará|estaremos|estaréis|estarán|estaría|estarías|estaríamos|estaríais|estarían|esté|estés|estemos|estéis|estén|estuviera|estuvieras|estuviéramos|estuvierais|estuvieran|estuviese|estuvieses|estuviésemos|estuvieseis|estuviesen)\\s+(teniendo|siendo|habiendo|pudiendo|debiendo|queriendo|sabiendo|conociendo|yendo)\\b","etiqueta":"Estar + gerundio impropio","nota":"Verbos que casi nunca van en gerundio en español natural (calco de 'is having', 'is being', etc.). Revisa si el verbo simple es más directo: 'está teniendo' → 'tiene'.","categoria":"Perífrasis progresivas"},{"patron":"\\b(estoy|estás|está|estamos|estáis|están|estaba|estabas|estábamos|estabais|estaban|estuve|estuviste|estuvo|estuvimos|estuvisteis|estuvieron|estaré|estarás|estará|estaremos|estaréis|estarán|estaría|estarías|estaríamos|estaríais|estarían)\\s+siendo\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Estar siendo + participio (pasiva progresiva)","nota":"Calco de 'is being + -ed'. Casi siempre preferible: pasiva refleja ('se hace'), pasiva simple ('es hecho') o voz activa.","categoria":"Perífrasis progresivas"},{"patron":"\\b(he|has|ha|hemos|habéis|han|había|habías|habíamos|habíais|habían|habré|habrás|habrá|habremos|habréis|habrán|habría|habrías|habríamos|habríais|habrían)\\s+estado\\s+[a-záéíóúüñ]+(ando|iendo|yendo)\\b","etiqueta":"Haber estado + gerundio","nota":"Calco de 'have been + -ing'. A menudo basta el pluscuamperfecto: 'había estado esperando' → 'había esperado'.","categoria":"Perífrasis progresivas"},{"patron":"\\b(podría|podrías|podríamos|podríais|podrían|debería|deberías|deberíamos|deberíais|deberían|querría|querrías|querríamos|querríais|querrían|tendría|tendrías|tendríamos|tendríais|tendrían|estaría|estarías|estaríamos|estaríais|estarían|iría|irías|iríamos|iríais|irían|sería|serías|seríamos|seríais|serían)\\s+est(?:ar|ando|iendo|yendo)\\b","etiqueta":"Condicional + estar + gerundio","nota":"Calco de 'would/could be + -ing'. Usa el condicional simple: 'estaría yendo' → 'iría'.","categoria":"Perífrasis progresivas"},{"patron":"\\b(podría|podrían|habría|habrían)\\s+haber\\s+estado\\s+[a-záéíóúüñ]+(ando|iendo|yendo)\\b","etiqueta":"Condicional + haber estado + gerundio","nota":"Calco de 'could/would have been + -ing'. Simplifica a condicional + participio.","categoria":"Perífrasis progresivas"},{"patron":"\\b(voy|vas|va|vamos|vais|van|iba|ibas|íbamos|ibais|iban|iré|irás|irá|iremos|iréis|irán|iría|irías|iríamos|iríais|irían)\\s+a\\s+(estar|tener|ser|poder|haber)\\b","etiqueta":"Ir a + verbo auxiliar (cadena perifrástica)","nota":"Calco de 'going to be / going to have to'. Acumulación pesada: 'voy a estar yendo' → 'iré'; 'iba a tener que' → 'tenía que'.","categoria":"Perífrasis de obligación y posibilidad"},{"patron":"\\b(el|la|los|las)\\s+cual(es)?\\s+(fue|fueron|era|eran|ha\\s+sido|han\\s+sido|había\\s+sido|habían\\s+sido)\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Relativo + pasiva perifrástica","nota":"Calco de 'which was designed'. Pesado. Prueba pasiva refleja ('que se diseñó') o voz activa.","categoria":"Pasivas"},{"patron":"\\b(es|son|era|eran|fue|fueron|ha\\s+sido|han\\s+sido|había\\s+sido|habían\\s+sido|será|serán|sería|serían)\\s+(estimado|considerado|calculado|esperado|asumido|sabido|entendido|dicho|pensado|creído)\\s+que\\b","etiqueta":"Pasiva impersonal calcada","nota":"Calco de 'It is estimated that...'. El español prefiere la pasiva refleja: 'Se estima que...', 'Se considera que...'.","categoria":"Pasivas"},{"patron":"\\b(sin|antes de|después de)\\s+haber\\s+sido\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Infinitivo compuesto pasivo","nota":"Revisa si basta el infinitivo simple: 'sin haber sido interrumpido' → 'sin ser interrumpido' (o reformular).","categoria":"Pasivas"},{"patron":"\\b(ha|han|había|habían|habrá|habrán|habría|habrían|hubo|hubieron)\\s+sido\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Pasiva compuesta a revisar","nota":"Correcta, pero puede contribuir a redacción pesada si se acumula con otras perífrasis. Revisa si conviene voz activa o pasiva refleja.","categoria":"Pasivas"},{"patron":"\\b(sobre|en|con|de|entre)\\s+su(s)?\\s+(mano|manos|pie|pies|pierna|piernas|cabeza|cabezas|brazo|brazos|ojo|ojos|dedo|dedos|hombro|hombros|espalda|rodilla|rodillas)\\b","etiqueta":"Posesivo redundante con partes del cuerpo","nota":"Calco de 'on his legs', 'with her hands'. Cuando el poseedor es el sujeto, el español usa artículo determinado: 'con las manos' en vez de 'con sus manos'.","categoria":"Estructuras posesivas"},{"patron":"\\b(tiene|tienen|tenía|tenían|tendrá|tendrán|tendría|tendrían|tuvo|tuvieron|ha\\s+tenido|han\\s+tenido|había\\s+tenido|habían\\s+tenido)\\s+como\\s+su(s)?\\s+[a-záéíóúüñ]+\\b","etiqueta":"Redundancia posesiva (calco de 'its')","nota":"Calco de 'has as its...'. El artículo determinado ya establece la posesión: 'tiene como meta', no 'tiene como su meta'.","categoria":"Estructuras posesivas"},{"patron":"\\b(era|eras|éramos|erais|eran|es|eres|somos|sois|son|será|serás|seremos|seréis|serán|sería|serías|seríamos|seríais|serían|fue|fuiste|fuimos|fuisteis|fueron)\\s+capaz\\s+de\\b","etiqueta":"Ser capaz de","nota":"Cuando expresa solo capacidad, 'poder' es más directo: 'era capaz de hacerlo' → 'podía hacerlo'.","categoria":"Ser, estar, haber y tener (construcciones pesadas)"},{"patron":"\\b(estoy|estás|está|estamos|estáis|están|estaba|estabas|estábamos|estabais|estaban|estaré|estarás|estará|estaremos|estaréis|estarán|estaría|estarías|estaríamos|estaríais|estarían)\\s+en\\s+condiciones\\s+de\\b","etiqueta":"Estar en condiciones de","nota":"Cuando significa simplemente 'poder', puede simplificarse.","categoria":"Ser, estar, haber y tener (construcciones pesadas)"},{"patron":"\\b(tiene|tienen|tenía|tenían|tendrá|tendrán|tendría|tendrían|tuvo|tuvieron|ha\\s+tenido|han\\s+tenido|había\\s+tenido|habían\\s+tenido)\\s+la\\s+(capacidad|intención|oportunidad|posibilidad|necesidad|voluntad|obligación|responsabilidad|costumbre|tendencia)\\s+de\\b","etiqueta":"Tener la + sustantivo + de","nota":"Revisa si un verbo directo expresa lo mismo: 'tiene la intención de' → 'quiere / pretende'; 'tiene la necesidad de' → 'necesita'; 'tiene la capacidad de' → 'puede'.","categoria":"Ser, estar, haber y tener (construcciones pesadas)"},{"patron":"\\b(tiene|tienen|tenía|tenían|tendrá|tendrán|tendría|tendrían|tuvo|tuvieron)\\s+el\\s+(deseo|honor|placer|deber|poder|privilegio)\\s+de\\b","etiqueta":"Tener el + sustantivo + de","nota":"Según contexto, 'querer', 'desear', 'poder' pueden ser más naturales.","categoria":"Ser, estar, haber y tener (construcciones pesadas)"},{"patron":"\\b(está|estaba|estará|estaría|están|estaban|estarán|estarían)\\s+(realizando|efectuando|ejecutando|llevando\\s+a\\s+cabo)\\b","etiqueta":"Estar realizando / efectuando","nota":"Revisa si el verbo simple ocupa directamente el lugar de la perífrasis: 'está realizando' → 'realiza / hace'.","categoria":"Ser, estar, haber y tener (construcciones pesadas)"},{"patron":"\\b(estoy|estás|está|estamos|estáis|están|estaba|estabas|estábamos|estabais|estaban|estaré|estarás|estará|estaremos|estaréis|estarán|estaría|estarías|estaríamos|estaríais|estarían)\\s+en\\s+la\\s+posición\\s+de\\b","etiqueta":"Estar en la posición de","nota":"Revisa si existe un verbo directo que exprese la misma idea.","categoria":"Ser, estar, haber y tener (construcciones pesadas)"},{"patron":"\\b(puedo|puedes|puede|podemos|podéis|pueden|podía|podías|podíamos|podíais|podían|pude|pudiste|pudo|pudimos|pudisteis|pudieron|podré|podrás|podrá|podremos|podréis|podrán|podría|podrías|podríamos|podríais|podrían|pudiera|pudieras|pudiéramos|pudierais|pudieran|pudiese|pudieses|pudiésemos|pudieseis|pudiesen)\\s+haber\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Poder + haber + participio","nota":"No es error, pero a veces se puede reformular: 'podría haber dejado' → 'podría dejar / pudo dejar'. Revisa según contexto.","categoria":"Tiempos verbales a revisar"},{"patron":"\\b(he|has|ha|hemos|habéis|han)\\s+[a-záéíóúüñ]+(?:ado|ada|ados|adas|ido|ida|idos|idas|cho|cha|chos|chas|to|ta|tos|tas|so|sa|sos|sas)\\b","etiqueta":"Pretérito perfecto compuesto a revisar","nota":"Según contexto y registro, puede ser más natural el pretérito simple: 'ha ocurrido' → 'ocurrió'. No cambiar automáticamente: el perfecto compuesto es correcto cuando la acción se relaciona con el presente o un período aún abierto.","categoria":"Tiempos verbales a revisar"},{"patron":"\\b[a-záéíóúüñ]+(?:ó|aron|ió|ieron|aba|aban|ará|arán|aría|arían|ía|ían)\\s*,?\\s*[a-záéíóúüñ]+(ando|iendo|yendo)\\b","etiqueta":"Gerundio de posteridad","nota":"El gerundio en español expresa simultaneidad o anterioridad, nunca consecuencia o acción posterior. Cambia por 'y + verbo conjugado' o una subordinada. Ej: 'muriendo semanas después' → 'y murió semanas después'.","categoria":"Gerundios incorrectos"},{"patron":"\\b(de\\s+acuerdo\\s+a)\\b","etiqueta":"De acuerdo a","nota":"Muy extendido, pero 'de acuerdo con' es la forma tradicional. Alternativas: 'según', 'conforme a'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(en\\s+base\\s+a)\\b","etiqueta":"En base a","nota":"Muy extendido. Alternativas: 'sobre la base de', 'basándose en', 'según'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(a\\s+nivel\\s+de)\\b","etiqueta":"A nivel de","nota":"Revisa si realmente expresa un nivel o si puede eliminarse y formularse de manera más concreta ('en', 'en el ámbito de').","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(bajo\\s+las\\s+(?:actuales\\s+)?circunstancias)\\b","etiqueta":"Bajo las circunstancias","nota":"Calco de 'under the circumstances'. En español se prefiere 'en las actuales circunstancias' o 'dadas las circunstancias'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(en\\s+contradicción\\s+con\\s+(esto|aquello|eso))\\b","etiqueta":"En contradicción con esto","nota":"Calco de 'in contradiction to this'. Alternativas: 'al contrario', 'a pesar de esto', 'pese a ello'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(hacer|hace|hizo|hacía|hará|haría|hacen|hicieron|hacían|harán|harían)\\s+sentido\\b","etiqueta":"Hacer sentido","nota":"Calco de 'make sense'. En español general se prefiere 'tener sentido'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(tomar|toma|tomó|tomaba|tomará|tomaría|toman|tomaron|tomaban|tomarán|tomarían)\\s+lugar\\b","etiqueta":"Tomar lugar","nota":"Calco de 'take place'. En español: 'tener lugar', 'suceder', 'celebrarse'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(tomar|toma|tomó|tomaba|tomará|tomaría|toman|tomaron|tomaban|tomarán|tomarían)\\s+(acción|acciones)\\b","etiqueta":"Tomar acción","nota":"Calco de 'take action'. Alternativas: 'actuar', 'intervenir', 'tomar medidas'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(hacer|hace|hizo|hacía|hará|haría|hacen|hicieron|hacían)\\s+(una|la)\\s+decisión\\b","etiqueta":"Hacer una decisión","nota":"Calco de 'make a decision'. En español: 'tomar una decisión'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(un\\s+número\\s+de\\s+[a-záéíóúüñ]+)\\b","etiqueta":"Un número de","nota":"Calco de 'a number of'. En español nativo: 'una serie de', 'varios', 'numerosos'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(eventualmente)\\b","etiqueta":"Eventualmente (falso amigo)","nota":"El inglés 'eventually' = 'finalmente', 'con el tiempo', 'a la larga'. El español 'eventualmente' = 'ocasionalmente'. Comprueba el sentido.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(actualmente)\\b","etiqueta":"Actualmente (falso amigo)","nota":"'Actualmente' = 'en el presente'. Si viene de 'actually' (= 'en realidad'), es error de traducción.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(aplicar|aplica|aplicó|aplicaba|aplicará|aplicaría|aplican|aplicaron|aplicaban|aplicarán|aplicarían)\\s+(para|por)\\b","etiqueta":"Aplicar para","nota":"Calco de 'apply for'. En español: 'solicitar', 'postularse', 'presentarse a'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(soportando|soporta|soportan|soportó|soportaron|soportaba|soportaban|soportará|soportarán|soportaría|soportarían)\\b","etiqueta":"Soportar (falso amigo)","nota":"En español 'soportar' = aguantar peso, tolerar, sufrir. Si equivale a 'support' (= respaldar, sustentar), usa 'apoyar', 'respaldar', 'sustentar', 'ser compatible con'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(asumir|asume|asumió|asumía|asumirá|asumiría|asumen|asumieron|asumían)\\s+que\\b","etiqueta":"Asumir que","nota":"Correcto cuando significa 'aceptar' o 'dar por sentado'. Calco si traduce 'assume' con sentido de 'suponer': en ese caso, 'suponer que' o 'dar por hecho que'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(demandando|demanda|demandan|demandaron|demandar|demandaba|demandaban|demandará|demandarán)\\s+(mejores|más|nuevos|nuevas|mayor|mayores)\\b","etiqueta":"Demandar (falso amigo)","nota":"En español 'demandar' es sobre todo judicial. Si equivale a 'demand' (= exigir, reclamar), usa 'exigir' o 'pedir'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(atiende|atienden|atendiendo|atendió|atendieron|atendía|atendían|atenderá|atenderán)\\s+a\\s+las\\s+(negociaciones|reuniones|conferencias|clases|sesiones|charlas)\\b","etiqueta":"Atender a (reuniones) — calco","nota":"El inglés 'attend' = asistir a un evento. En español 'atender' = prestar atención o cuidar. Para eventos: 'asistir a'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(jugar|juega|jugó|jugaba|jugará|jugaría|juegan|jugaron|jugaban|jugarán|jugarían)\\s+(un|el)\\s+papel\\b","etiqueta":"Jugar un papel","nota":"Calco de 'play a role'. Extendido, pero 'desempeñar un papel' es más natural en registro cuidado.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(gerente|administrador|director|jefe|jefa|administradora)\\s+de\\s+oficina\\b","etiqueta":"Gerente de oficina (office manager)","nota":"Calco de 'office manager'. Alternativas: 'jefe de oficina', 'director de la oficina', 'apoderado' (en contextos literarios clásicos).","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(direccionar|direcciona|direccionó|direccionaba|direccionará|direccionaría|direccionan|direccionaron|direccionaban)\\b","etiqueta":"Direccionar","nota":"Válido en contextos administrativos, pero a menudo 'dirigir', 'encaminar', 'orientar' o 'destinar' son más naturales.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(remover|remueve|removió|removía|removerá|removería|remueven|removieron|removían)\\b","etiqueta":"Remover (falso amigo)","nota":"En español 'remover' = agitar, revolver. Si traduce 'remove' (= quitar, eliminar, destituir), usa esos verbos.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(hacia\\s+atrás)\\b","etiqueta":"Hacia atrás (redundante)","nota":"Calco de 'backwards'. Con verbos de movimiento puede ser redundante: 'correr hacia atrás' → 'retroceder'. Revisa el contexto.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(sentó|sentarse|se\\s+sentó|caer|cayó|dejó\\s+caer)\\s+apresuradamente\\s+sobre\\s+(él|ella|ello|ellos|ellas)\\b","etiqueta":"Sentarse/caer sobre (upon)","nota":"Calco de 'upon/on' tras verbos de asentamiento. En español 'sentarse sobre la mesa' implica subirse. Si es desplomarse: 'se dejó caer contra él/ella'.","categoria":"Calcos léxicos y sintácticos"},{"patron":"\\b(llevar|lleva|llevó|llevaba|llevará|llevaría|llevan|llevaron|llevaban|llevarán|llevarían)\\s+a\\s+cabo\\s+(una|un)\\s+(investigación|evaluación|análisis|revisión|comparación|modificación|transformación|verificación|valoración|estimación)\\b","etiqueta":"Llevar a cabo + sustantivo","nota":"Revisa si existe verbo directo: 'llevar a cabo una investigación' → 'investigar'.","categoria":"Nominalizaciones y verbos soporte"},{"patron":"\\b(realiza|realizó|realizaba|realizará|realizaría|realizan|realizaron|realizaban|realizarán|realizarían)\\s+(una|un)\\s+(evaluación|investigación|comparación|modificación|revisión|verificación|estimación|valoración|análisis)\\b","etiqueta":"Realizar + sustantivo abstracto","nota":"Cuando existe verbo específico, preferirlo: 'realizar una evaluación' → 'evaluar'.","categoria":"Nominalizaciones y verbos soporte"},{"patron":"\\b(hacer|hace|hizo|hacía|hará|haría|hacen|hicieron|hacían|harán|harían)\\s+(una|un)\\s+(modificación|comparación|investigación|evaluación|explicación|demostración|identificación)\\b","etiqueta":"Hacer + sustantivo abstracto","nota":"Revisa si existe verbo específico más directo: 'hacer una comparación' → 'comparar'.","categoria":"Nominalizaciones y verbos soporte"},{"patron":"\\b(dar|da|dio|daba|dará|daría|dan|dieron|daban|darán|darían)\\s+(una|un)\\s+(explicación|respuesta|indicación|demostración|descripción)\\b","etiqueta":"Dar + sustantivo abstracto","nota":"Simplificable: 'dar una explicación' → 'explicar'; 'dar una respuesta' → 'responder'.","categoria":"Nominalizaciones y verbos soporte"},{"patron":"\\b(proceder|procede|procedió|procedía|procederá|procedería|proceden|procedieron|procedían)\\s+a\\b","etiqueta":"Proceder a","nota":"Correcto, pero a menudo innecesario: 'procedió a abrir' → 'abrió'.","categoria":"Nominalizaciones y verbos soporte"},{"patron":"\\bel\\s+(incrementar|reducir|mejorar|optimizar|crear|lograr|implementar|aumentar|disminuir|analizar|evaluar)\\b","etiqueta":"Infinitivo sustantivado con artículo","nota":"Calco de 'to increase' como sujeto. En español es más natural el sustantivo correspondiente ('el incremento', 'la reducción') o reformular.","categoria":"Nominalizaciones y verbos soporte"},{"patron":"\\b(en\\s+orden\\s+a)\\b","etiqueta":"En orden a","nota":"En muchos contextos basta 'para'.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(en\\s+(el\\s+evento|el\\s+caso)\\s+de\\s+que)\\b","etiqueta":"En el evento/caso de que","nota":"Según contexto, 'si' o 'en caso de que' son más naturales.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(en\\s+caso\\s+de\\s+que)\\b","etiqueta":"En caso de que","nota":"No es incorrecta. Revisa si el contexto permite simplemente 'si'.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(a\\s+través\\s+de)\\b","etiqueta":"A través de","nota":"Correcta. Revisa si un verbo directo o una preposición simple expresa mejor la relación.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(con\\s+el\\s+(fin|objetivo|propósito)\\s+de)\\b","etiqueta":"Con el fin/objetivo de","nota":"Puede sustituirse por 'para' cuando no se necesita enfatizar la finalidad.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(con\\s+la\\s+finalidad\\s+de)\\b","etiqueta":"Con la finalidad de","nota":"Puede simplificarse a 'para' cuando el registro no exige formulación nominal.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(en\\s+el\\s+momento\\s+en\\s+que)\\b","etiqueta":"En el momento en que","nota":"Según contexto, 'cuando' expresa la misma relación temporal de manera más natural.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(en\\s+la\\s+medida\\s+en\\s+que)\\b","etiqueta":"En la medida en que","nota":"Válida. Revisa si 'a medida que', 'según' o una formulación más directa expresa mejor la relación.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(debido\\s+al\\s+hecho\\s+de\\s+que|debido\\s+al\\s+hecho\\s+que)\\b","etiqueta":"Debido al hecho de que","nota":"Suele bastar 'porque', 'debido a que' o reformular.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(a\\s+pesar\\s+del\\s+hecho\\s+de\\s+que)\\b","etiqueta":"A pesar del hecho de que","nota":"Simplificable a 'aunque' o 'a pesar de que'.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(de\\s+(manera|forma|modo))\\s+(cuidadosa|cuidadoso|rápida|rápido|lenta|lento|eficiente|eficaz|clara|claro|precisa|preciso|directa|directo|sencilla|sencillo|simple|constante|considerable)\\b","etiqueta":"De manera/forma + adjetivo","nota":"No es incorrecta, pero puede haber una formulación más compacta: 'de manera cuidadosa' → 'cuidadosamente' o 'con cuidado'.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(por\\s+encima\\s+de\\s+(?:un|una|los|las|sus|el)\\s+[a-záéíóúüñ]+\\s+de\\s+[a-záéíóúüñ]+)\\b","etiqueta":"Por encima de + sustantivo + de","nota":"Acumulación que suele calcar preposiciones compuestas inglesas ('over the top of'). Revisa si puede simplificarse.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\b(con\\s+el\\s+que\\s+(?:[a-záéíóúüñ]+\\s+){1,3}\\bdel?\\s+[a-záéíóúüñ]+)\\b","etiqueta":"Cláusula relativa instrumental (with which)","nota":"Calco de 'with which he...'. Puede congelar la acción. Revisa si una redacción directa suena más natural.","categoria":"Locuciones y construcciones pesadas"},{"patron":"\\buno\\s+(?:puede|pueden|podría|podrían|pudo|pudieron|habría|habrían|debería|deberían)\\s+(?:haber\\s+)?[a-záéíóúüñ]{4,}\\b","etiqueta":"Impersonal con 'uno' (calco de 'one + modal')","nota":"El inglés usa 'one' con naturalidad. En español, abusar de 'uno + verbo' puede sonar rígido. Prueba pasiva refleja ('se podría pensar') o sujeto indeterminado.","categoria":"Estructuras impersonales"},{"patron":"\\bel\\s+solo\\s+[a-záéíóúüñ]+\\b","etiqueta":"El solo + sustantivo (calco de 'the only')","nota":"Calco de 'the only'. En español: 'el único camino' o posponer 'el camino solo' (según sentido).","categoria":"Determinantes y adjetivos"},{"patron":"\\bmuy\\s+(grande|pequeño|pequeña|importante|difícil|fácil|rápido|rápida|lento|lenta|bonito|bonita|hermoso|hermosa|bueno|buena|malo|mala|fuerte|débil|claro|clara|oscuro|oscura|viejo|vieja|nuevo|nueva|simple|sencillo|sencilla|complejo|compleja)\\b","etiqueta":"Muy + adjetivo (intensificación)","nota":"No es error. Revisa si un adjetivo más preciso puede hacer la frase más compacta o expresiva.","categoria":"Determinantes y adjetivos"},{"patron":"\\b(sumamente|extremadamente|altamente|profundamente|particularmente|especialmente)\\s+[a-záéíóúüñ]+\\b","etiqueta":"Intensificador a revisar","nota":"No es incorrecto. Pueden acumularse en traducciones literales. Comprueba si el adjetivo por sí solo expresa la intensidad.","categoria":"Determinantes y adjetivos"},{"patron":"\\b(podría|podrían|habría|habrían|debe|deben|puede|pueden)\\s+(?:---|—)\\s*de\\s+hecho\\s*,?\\s+\\w+\\s*(?:---|—)\\s+haber\\b","etiqueta":"Interrupción de estructura modal","nota":"Calco de incisos flotantes del inglés ('could —in fact— have been'). En español fragmentar un bloque verbal con guiones resulta artificial. Mueve el inciso al principio o al final.","categoria":"Interrupciones sintácticas"}];
+
+    const textarea = document.getElementById("texto");
+    const btnAnalizar = document.getElementById("btnAnalizar");
+    const totalNumero = document.getElementById("totalNumero");
+    const resumenLista = document.getElementById("resumenLista");
+    const hallazgos = document.getElementById("hallazgos");
+    const salida = document.getElementById("salida");
+    const estado = document.getElementById("estado");
+    const errorBox = document.getElementById("error");
+
+
+    function mostrarError(mensaje) {
+        errorBox.textContent = mensaje;
+        errorBox.classList.remove("oculto");
+    }
+
+
+    function ocultarError() {
+        errorBox.textContent = "";
+        errorBox.classList.add("oculto");
+    }
+
+
+    function limpiarResultados() {
+        totalNumero.textContent = "0";
+
+        resumenLista.innerHTML = `
+            <span class="resumen-item">
+                Sin resultados
+            </span>
+        `;
+
+        hallazgos.innerHTML = `
+            <div class="sin-hallazgos">
+                No se encontraron coincidencias.
+            </div>
+        `;
+
+        salida.textContent = "";
+    }
+
+
+    function renderizarResumen(resumen) {
+        resumenLista.innerHTML = "";
+
+        if (!resumen || resumen.length === 0) {
+            resumenLista.innerHTML = `
+                <span class="resumen-item">
+                    Sin coincidencias
+                </span>
+            `;
+
+            return;
+        }
+
+        resumen.forEach(item => {
+            const elemento = document.createElement("span");
+
+            elemento.className = "resumen-item";
+
+            elemento.innerHTML = `
+                <strong>${item.n}×</strong>
+                ${escapeHtml(item.etiqueta)}
+            `;
+
+            resumenLista.appendChild(elemento);
+        });
+    }
+
+
+    function escapeHtml(texto) {
+        const div = document.createElement("div");
+        div.textContent = texto;
+        return div.innerHTML;
+    }
+
+
+    function renderizarHallazgos(lista) {
+        hallazgos.innerHTML = "";
+
+        if (!lista || lista.length === 0) {
+            hallazgos.innerHTML = `
+                <div class="sin-hallazgos">
+                    No se encontraron coincidencias.
+                </div>
+            `;
+
+            return;
+        }
+
+        lista.forEach((item, indice) => {
+
+            const boton = document.createElement("button");
+
+            boton.type = "button";
+            boton.className = "hallazgo";
+
+            boton.dataset.index = indice;
+
+            boton.innerHTML = `
+                <div class="hallazgo-meta">
+                    <span>
+                        Línea ${item.linea},
+                        columna ${item.columna}
+                    </span>
+
+                    <span>·</span>
+
+                    <span class="hallazgo-etiqueta">
+                        ${escapeHtml(item.etiqueta)}
+                    </span>
+                </div>
+
+                <div>
+                    <span class="hallazgo-fragmento">
+                        ${escapeHtml(item.texto)}
+                    </span>
+                </div>
+
+                ${
+                    item.nota
+                        ? `
+                            <div class="hallazgo-nota">
+                                ${escapeHtml(item.nota)}
+                            </div>
+                          `
+                        : ""
+                }
+            `;
+
+            boton.addEventListener("click", () => {
+                seleccionarHallazgo(item, boton);
+            });
+
+            hallazgos.appendChild(boton);
+        });
+    }
+
+
+    function seleccionarHallazgo(item, boton) {
+
+        document
+            .querySelectorAll(".hallazgo.encabezado-seleccionado")
+            .forEach(elemento => {
+                elemento.classList.remove(
+                    "encabezado-seleccionado"
+                );
+            });
+
+        boton.classList.add(
+            "encabezado-seleccionado"
+        );
+
+        const inicio = item.inicio;
+        const fin = item.fin;
+
+        textarea.focus();
+
+        textarea.setSelectionRange(
+            inicio,
+            fin
+        );
+
+        desplazarTextareaAlFragmento(
+            textarea,
+            inicio
+        );
+
+        const marcas = salida.querySelectorAll(
+            "mark.calco"
+        );
+
+        marcas.forEach(marca => {
+            const marcaInicio = Number(
+                marca.dataset.start
+            );
+
+            const marcaFin = Number(
+                marca.dataset.end
+            );
+
+            if (
+                marcaInicio === inicio &&
+                marcaFin === fin
+            ) {
+                marca.scrollIntoView({
+                    behavior: "auto",
+                    block: "center"
+                });
+
+                marca.setAttribute(
+                    "data-seleccionado",
+                    "true"
+                );
+            } else {
+                marca.removeAttribute(
+                    "data-seleccionado"
+                );
+            }
+        });
+    }
+
+
+    function desplazarTextareaAlFragmento(
+        elemento,
+        posicion
+    ) {
+        /*
+         * Los textarea no permiten scroll directo a una posición
+         * de texto de manera estándar. Calculamos aproximadamente
+         * la línea y la desplazamos.
+         */
+
+        const textoHastaPosicion =
+            elemento.value.substring(0, posicion);
+
+        const linea =
+            textoHastaPosicion.split("\n").length;
+
+        const estilo =
+            window.getComputedStyle(elemento);
+
+        const lineHeight =
+            parseFloat(estilo.lineHeight);
+
+        if (!Number.isNaN(lineHeight)) {
+            elemento.scrollTop =
+                Math.max(
+                    0,
+                    (linea - 4) * lineHeight
+                );
+        }
+    }
+
+
+    function compilarPatron(expresion) {
+        // Python usa límites Unicode para \b; JavaScript necesita expresarlos
+        // explícitamente para que las letras acentuadas se comporten igual.
+        let convertido = "";
+        for (let i = 0; i < expresion.length; i++) {
+            if (expresion[i] === "\\" && expresion[i + 1] === "b") {
+                const anterior = expresion.slice(0, i).trimEnd();
+                const siguiente = expresion.slice(i + 2).trimStart();
+                const pareceInicio = !anterior || /(?:\(|\||\?[:=!<]|\^)$/.test(anterior);
+                const pareceFin = !siguiente || /^(?:\)|\||\$|\?)/.test(siguiente);
+                // En el catálogo, los límites aparecen como apertura/cierre de
+                // términos. Si hay duda, se decide por el carácter siguiente.
+                const esIzquierdo = pareceInicio || (!pareceFin && /^(?:[\wáéíóúüñ]|\\[wWdDsS]|\[)/i.test(siguiente));
+                convertido += esIzquierdo
+                    ? "(?<![\\p{L}\\p{N}_])"
+                    : "(?![\\p{L}\\p{N}_])";
+                i++;
+            } else {
+                convertido += expresion[i];
+            }
+        }
+        return new RegExp(convertido, "giu");
+    }
+
+    function posicionLineaColumna(texto, posicion) {
+        const antes = texto.slice(0, posicion);
+        const linea = (antes.match(/\n/g) || []).length + 1;
+        const salto = antes.lastIndexOf("\n");
+        const columna = posicion - salto;
+        return { linea, columna };
+    }
+
+    function analizarTexto(texto) {
+        const coincidencias = [];
+
+        PATRONES.forEach((patron, orden) => {
+            let regex;
+            try {
+                regex = compilarPatron(patron.patron);
+            } catch (error) {
+                throw new Error(`Error en el patrón #${orden + 1} (${patron.etiqueta}): ${error.message}`);
+            }
+
+            for (const match of texto.matchAll(regex)) {
+                const inicio = match.index;
+                const fragmento = match[0];
+                const fin = inicio + fragmento.length;
+                if (inicio === fin) continue;
+                const posicion = posicionLineaColumna(texto, inicio);
+                coincidencias.push({
+                    inicio, fin,
+                    linea: posicion.linea,
+                    columna: posicion.columna,
+                    texto: fragmento,
+                    etiqueta: patron.etiqueta,
+                    nota: patron.nota,
+                    categoria: patron.categoria,
+                    _orden_patron: orden
+                });
+            }
+        });
+
+        coincidencias.sort((a, b) => a.inicio - b.inicio || a.fin - b.fin || a._orden_patron - b._orden_patron);
+        const vistos = new Set();
+        const unicas = coincidencias.filter(item => {
+            const clave = `${item.inicio}\u0000${item.fin}\u0000${item.etiqueta}`;
+            if (vistos.has(clave)) return false;
+            vistos.add(clave);
+            return true;
+        }).map(({_orden_patron, ...item}) => item);
+
+        const contador = new Map();
+        unicas.forEach(item => contador.set(item.etiqueta, (contador.get(item.etiqueta) || 0) + 1));
+        const resumen = [...contador.entries()]
+            .map(([etiqueta, n]) => ({etiqueta, n}))
+            .sort((a, b) => b.n - a.n);
+
+        const candidatas = [...unicas].sort((a, b) => (b.fin - b.inicio) - (a.fin - a.inicio) || a.inicio - b.inicio);
+        const ocupadas = [];
+        const visuales = [];
+        candidatas.forEach(item => {
+            if (ocupadas.some(([ini, fin]) => item.inicio < fin && item.fin > ini)) return;
+            ocupadas.push([item.inicio, item.fin]);
+            visuales.push(item);
+        });
+        visuales.sort((a, b) => a.inicio - b.inicio);
+
+        return { total: unicas.length, hallazgos: unicas, resumen, visuales };
+    }
+
+    function renderizarTextoMarcado(texto, visuales) {
+        salida.replaceChildren();
+        let posicion = 0;
+        visuales.forEach(item => {
+            if (posicion < item.inicio) salida.appendChild(document.createTextNode(texto.slice(posicion, item.inicio)));
+            const marca = document.createElement("mark");
+            marca.className = "calco";
+            marca.dataset.start = item.inicio;
+            marca.dataset.end = item.fin;
+            marca.textContent = texto.slice(item.inicio, item.fin);
+            salida.appendChild(marca);
+            posicion = item.fin;
+        });
+        if (posicion < texto.length) salida.appendChild(document.createTextNode(texto.slice(posicion)));
+    }
+
+    function analizar() {
+        ocultarError();
+        const texto = textarea.value;
+        estado.textContent = "Analizando...";
+        btnAnalizar.disabled = true;
+        try {
+            const datos = analizarTexto(texto);
+            totalNumero.textContent = datos.total;
+            renderizarResumen(datos.resumen);
+            renderizarHallazgos(datos.hallazgos);
+            renderizarTextoMarcado(texto, datos.visuales);
+            estado.textContent = "Análisis terminado";
+        } catch (error) {
+            limpiarResultados();
+            mostrarError(error.message || "Ocurrió un error inesperado.");
+            estado.textContent = "Error";
+        } finally {
+            btnAnalizar.disabled = false;
+        }
+    }
+
+    btnAnalizar.addEventListener(
+        "click",
+        analizar
+    );
+
+
+    textarea.addEventListener(
+        "keydown",
+        function(evento) {
+
+            if (
+                evento.key === "Enter" &&
+                (evento.ctrlKey || evento.metaKey)
+            ) {
+                evento.preventDefault();
+
+                analizar();
+            }
+        }
+    );
+</script>
+
+</body>
+</html>
